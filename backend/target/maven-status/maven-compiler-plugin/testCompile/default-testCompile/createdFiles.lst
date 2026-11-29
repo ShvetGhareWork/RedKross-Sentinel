@@ -1,0 +1,3 @@
+com\redkross\sentinel\security\SsrfProtectionValidatorTest.class
+com\redkross\sentinel\security\JwtServiceTest.class
+com\redkross\sentinel\service\ServiceManagementServiceTest.class

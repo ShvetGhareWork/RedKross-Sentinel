@@ -1,0 +1,105 @@
+version: "3.9"
+
+services:
+  sentinel-db:
+    image: postgres:16-alpine
+    container_name: sentinel-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-sentinel}
+      POSTGRES_USER: ${DB_USER:-sentinel}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-sentinel_secure_pass_2026}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - sentinel-data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-sentinel} -d ${DB_NAME:-sentinel}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    ports:
+      - "${DB_PORT:-5432}:5432"
+
+  sentinel-redis:
+    image: redis:7-alpine
+    container_name: sentinel-redis
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:-redis_secure_pass_2026}"]
+    volumes:
+      - redisdata:/data
+    networks:
+      - sentinel-data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-redis_secure_pass_2026}", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+
+  docker-socket-proxy:
+    image: tecnativa/docker-socket-proxy:0.1.2
+    container_name: sentinel-socket-proxy
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      POST: 1
+      EXEC: 0
+      SERVICES: 0
+      TASKS: 0
+      BUILD: 0
+      INFO: 0
+      IMAGES: 0
+      NETWORKS: 0
+      VOLUMES: 0
+      AUTH: 0
+      SECRETS: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - sentinel-internal
+
+  sentinel-backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: sentinel-backend
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:postgresql://sentinel-db:5432/${DB_NAME:-sentinel}
+      SPRING_DATASOURCE_USERNAME: ${DB_USER:-sentinel}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-sentinel_secure_pass_2026}
+      REDIS_HOST: sentinel-redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_secure_pass_2026}
+      DOCKER_PROXY_URL: http://docker-socket-proxy:2375
+      JWT_SECRET: ${JWT_SECRET:-404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
+      SENTINEL_SSRF_ALLOWED_CIDRS: 172.28.0.0/16
+    depends_on:
+      sentinel-db:
+        condition: service_healthy
+      sentinel-redis:
+        condition: service_healthy
+    networks:
+      - sentinel-data
+      - sentinel-internal
+      - sentinel-frontend
+    ports:
+      - "8080:8080"
+
+networks:
+  sentinel-data:
+    driver: bridge
+  sentinel-internal:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
+  sentinel-frontend:
+    driver: bridge
+
+volumes:
+  pgdata:
+  redisdata:
