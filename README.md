@@ -1,1 +1,0 @@
-# RedKross-Sentinel
