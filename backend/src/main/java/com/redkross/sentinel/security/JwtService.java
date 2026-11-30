@@ -4,6 +4,7 @@ import com.redkross.sentinel.entity.UserEntity;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -17,11 +18,21 @@ import java.util.function.Function;
 @Service
 public class JwtService {
 
-    @Value("${sentinel.jwt.secret:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}")
+    @Value("${sentinel.jwt.secret}")
     private String secretKey;
 
     @Value("${sentinel.jwt.expiration-ms:86400000}")
     private long jwtExpiration;
+
+    @PostConstruct
+    public void validateConfiguration() {
+        if (secretKey == null || secretKey.trim().length() < 32) {
+            throw new IllegalStateException(
+                "Security Alert: JWT_SECRET environment variable is missing or less than 256 bits (32 characters). " +
+                "Refusing to start service with insecure or missing cryptographic key."
+            );
+        }
+    }
 
     private SecretKey getSigningKey() {
         byte[] keyBytes = secretKey.getBytes(StandardCharsets.UTF_8);

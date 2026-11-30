@@ -25,6 +25,7 @@ class JwtServiceTest {
     @Test
     @DisplayName("Should generate valid JWT and correctly extract claims")
     void testTokenGenerationAndExtraction() {
+        jwtService.validateConfiguration();
         UserEntity user = UserEntity.builder()
                 .id(UUID.randomUUID())
                 .username("admin")
@@ -39,5 +40,14 @@ class JwtServiceTest {
         assertEquals("ADMIN", jwtService.extractRole(token));
         assertTrue(jwtService.isTokenValid(token, "admin"));
         assertFalse(jwtService.isTokenValid(token, "otheruser"));
+    }
+
+    @Test
+    @DisplayName("Should fail fast on startup if JWT_SECRET is missing or too short")
+    void testFailFastOnInsecureSecret() {
+        JwtService insecureService = new JwtService();
+        ReflectionTestUtils.setField(insecureService, "secretKey", "short_insecure_key");
+        IllegalStateException ex = assertThrows(IllegalStateException.class, insecureService::validateConfiguration);
+        assertTrue(ex.getMessage().contains("JWT_SECRET environment variable is missing or less than 256 bits"));
     }
 }

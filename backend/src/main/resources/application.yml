@@ -12,7 +12,7 @@ spring:
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/sentinel}
     username: ${SPRING_DATASOURCE_USERNAME:sentinel}
-    password: ${SPRING_DATASOURCE_PASSWORD:sentinel_secure_pass_2026}
+    password: ${SPRING_DATASOURCE_PASSWORD}
     driver-class-name: org.postgresql.Driver
     hikari:
       maximum-pool-size: 20
@@ -38,7 +38,7 @@ spring:
 # Sentinel Custom Security & Concurrency Config
 sentinel:
   jwt:
-    secret: ${JWT_SECRET:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
+    secret: ${JWT_SECRET}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000} # 24 Hours
   security:
     ssrf:
@@ -46,7 +46,7 @@ sentinel:
   redis:
     host: ${REDIS_HOST:localhost}
     port: ${REDIS_PORT:6379}
-    password: ${REDIS_PASSWORD:redis_secure_pass_2026}
+    password: ${REDIS_PASSWORD}
   docker:
     proxy-url: ${DOCKER_PROXY_URL:http://localhost:2375}
 

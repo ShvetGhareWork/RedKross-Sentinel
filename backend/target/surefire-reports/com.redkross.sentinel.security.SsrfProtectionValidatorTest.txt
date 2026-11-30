@@ -1,4 +1,0 @@
--------------------------------------------------------------------------------
-Test set: com.redkross.sentinel.security.SsrfProtectionValidatorTest
--------------------------------------------------------------------------------
-Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.060 s -- in com.redkross.sentinel.security.SsrfProtectionValidatorTest

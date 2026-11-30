@@ -1,3 +1,4 @@
+# Test profile configuration
 spring:
   threads:
     virtual:
@@ -6,7 +7,7 @@ spring:
   datasource:
     url: jdbc:h2:mem:sentinel_test;DB_CLOSE_DELAY=-1;MODE=PostgreSQL
     username: sa
-    password:
+    password: sa
     driver-class-name: org.h2.Driver
 
   jpa:
