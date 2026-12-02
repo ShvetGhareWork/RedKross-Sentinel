@@ -1,5 +1,9 @@
 # Test profile configuration
 spring:
+  autoconfigure:
+    exclude:
+      - org.redisson.spring.starter.RedissonAutoConfigurationV2
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
   threads:
     virtual:
       enabled: true
@@ -20,8 +24,17 @@ spring:
 
   flyway:
     enabled: false
+  data:
+    redis:
+      enabled: false
 
 sentinel:
+  scheduler:
+    enabled: false
+  recovery:
+    verification-delay-ms: 10
+    base-backoff-ms: 5
+    max-backoff-ms: 20
   jwt:
     secret: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
     expiration-ms: 3600000

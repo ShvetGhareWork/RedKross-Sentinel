@@ -89,6 +89,19 @@ services:
     ports:
       - "8080:8080"
 
+  sentinel-frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: sentinel-frontend
+    restart: unless-stopped
+    depends_on:
+      - sentinel-backend
+    networks:
+      - sentinel-frontend
+    ports:
+      - "5173:80"
+
   demo-healthy:
     build:
       context: ./demo-services/demo-healthy
