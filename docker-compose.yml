@@ -89,6 +89,39 @@ services:
     ports:
       - "8080:8080"
 
+  demo-healthy:
+    build:
+      context: ./demo-services/demo-healthy
+      dockerfile: Dockerfile
+    container_name: demo-healthy
+    restart: unless-stopped
+    networks:
+      - sentinel-internal
+    ports:
+      - "8081:8081"
+
+  demo-flaky:
+    build:
+      context: ./demo-services/demo-flaky
+      dockerfile: Dockerfile
+    container_name: demo-flaky
+    restart: unless-stopped
+    networks:
+      - sentinel-internal
+    ports:
+      - "8082:8082"
+
+  demo-crash:
+    build:
+      context: ./demo-services/demo-crash
+      dockerfile: Dockerfile
+    container_name: demo-crash
+    restart: "no"
+    networks:
+      - sentinel-internal
+    ports:
+      - "8083:8083"
+
 networks:
   sentinel-data:
     driver: bridge

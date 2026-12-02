@@ -37,12 +37,15 @@ class StatusClassifierTest {
     @Mock
     private EventPublisherService eventPublisher;
 
+    @Mock
+    private org.springframework.context.ApplicationEventPublisher applicationEventPublisher;
+
     private StatusClassifier classifier;
     private ServiceEntity testService;
 
     @BeforeEach
     void setUp() {
-        classifier = new StatusClassifier(serviceRepository, incidentService, anomalyDetector, eventPublisher);
+        classifier = new StatusClassifier(serviceRepository, incidentService, anomalyDetector, eventPublisher, applicationEventPublisher);
         testService = ServiceEntity.builder()
                 .id(UUID.randomUUID())
                 .name("Order Service")

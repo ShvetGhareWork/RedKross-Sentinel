@@ -2,12 +2,14 @@ package com.redkross.sentinel.engine;
 
 import com.redkross.sentinel.entity.ServiceEntity;
 import com.redkross.sentinel.entity.ServiceStatus;
+import com.redkross.sentinel.event.ServiceUnavailableEvent;
 import com.redkross.sentinel.event.StatusChangeEvent;
 import com.redkross.sentinel.repository.ServiceRepository;
 import com.redkross.sentinel.service.EventPublisherService;
 import com.redkross.sentinel.service.IncidentService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,11 +24,12 @@ public class StatusClassifier {
     private final IncidentService incidentService;
     private final AnomalyDetector anomalyDetector;
     private final EventPublisherService eventPublisher;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
     @Transactional
     public ServiceEntity classifyAndTransition(ServiceEntity service, ProbeResult probe) {
-        if (service.getStatus() == ServiceStatus.MAINTENANCE) {
-            log.debug("Service '{}' is in MAINTENANCE mode; skipping state transition.", service.getName());
+        if (service.getStatus() == ServiceStatus.MAINTENANCE || service.getStatus() == ServiceStatus.ESCALATED) {
+            log.debug("Service '{}' is in {} mode; skipping automatic state transition.", service.getName(), service.getStatus());
             return service;
         }
 
@@ -98,6 +101,16 @@ public class StatusClassifier {
                     .reason(reason)
                     .timestamp(Instant.now())
                     .build());
+        }
+
+        // Trigger controlled self-healing when service is UNAVAILABLE and policy is enabled
+        if (newStatus == ServiceStatus.UNAVAILABLE
+                && saved.getRecoveryPolicy() != null
+                && saved.getRecoveryPolicy().isEnabled()
+                && applicationEventPublisher != null) {
+            applicationEventPublisher.publishEvent(
+                    new ServiceUnavailableEvent(saved.getId(), saved.getName(), Instant.now())
+            );
         }
 
         return saved;
