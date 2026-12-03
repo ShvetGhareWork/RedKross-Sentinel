@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   FileText,
+  Layers,
   LogOut,
   Plus,
   RefreshCw,
@@ -28,6 +29,7 @@ import {
 } from './types';
 import { LoginScreen } from './components/LoginScreen';
 import { RegisterServiceModal } from './components/RegisterServiceModal';
+import { BulkImportModal } from './components/BulkImportModal';
 import { EditServiceModal } from './components/EditServiceModal';
 import { ServiceCard } from './components/ServiceCard';
 import { ServiceInspector } from './components/ServiceInspector';
@@ -56,6 +58,7 @@ export function App() {
   const [stats, setStats] = useState<MetricStats | null>(null);
 
   const [showRegisterModal, setShowRegisterModal] = useState(false);
+  const [showBulkModal, setShowBulkModal] = useState(false);
   const [editingService, setEditingService] = useState<ServiceItem | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
@@ -337,12 +340,20 @@ export function App() {
               <RefreshCw className="w-4 h-4" />
             </button>
             {isAdmin && (
-              <button
-                onClick={() => setShowRegisterModal(true)}
-                className="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-medium inline-flex items-center gap-1.5"
-              >
-                <Plus className="w-4 h-4" /> Register Service
-              </button>
+              <>
+                <button
+                  onClick={() => setShowBulkModal(true)}
+                  className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium inline-flex items-center gap-1.5"
+                >
+                  <Layers className="w-3.5 h-3.5" /> Bulk Import
+                </button>
+                <button
+                  onClick={() => setShowRegisterModal(true)}
+                  className="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-medium inline-flex items-center gap-1.5"
+                >
+                  <Plus className="w-4 h-4" /> Register Service
+                </button>
+              </>
             )}
           </div>
         </header>
@@ -602,6 +613,16 @@ export function App() {
           onClose={() => setShowRegisterModal(false)}
           onCreated={() => {
             pushToast('success', 'Service registered');
+            loadAll();
+          }}
+        />
+      )}
+
+      {showBulkModal && (
+        <BulkImportModal
+          onClose={() => setShowBulkModal(false)}
+          onImported={(count) => {
+            pushToast('success', `Launched ${count} monitored services`);
             loadAll();
           }}
         />
