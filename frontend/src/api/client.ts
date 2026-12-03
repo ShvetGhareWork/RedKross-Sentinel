@@ -67,6 +67,8 @@ export const api = {
 
   getServices: () => request<PageResponse<ServiceItem>>('/services?size=100'),
 
+  getServiceById: (id: string) => request<ServiceItem>(`/services/${id}`),
+
   createService: (payload: {
     name: string;
     description?: string;
@@ -74,6 +76,7 @@ export const api = {
     monitoringIntervalSeconds: number;
     expectedResponseTimeMs: number;
     failureThreshold: number;
+    dependencies?: string[];
     recoveryPolicy?: {
       enabled: boolean;
       actionType: 'RESTART_CONTAINER' | 'HTTP_RETRY';
@@ -86,6 +89,32 @@ export const api = {
   }) =>
     request<ServiceItem>('/services', {
       method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateService: (
+    id: string,
+    payload: {
+      name?: string;
+      description?: string;
+      healthEndpoint?: string;
+      monitoringIntervalSeconds?: number;
+      expectedResponseTimeMs?: number;
+      failureThreshold?: number;
+      dependencies?: string[];
+      recoveryPolicy?: {
+        enabled: boolean;
+        actionType: 'RESTART_CONTAINER' | 'HTTP_RETRY' | 'WEBHOOK';
+        targetContainerName?: string | null;
+        maxAttemptsPerWindow: number;
+        windowMinutes: number;
+        cooldownSeconds: number;
+        backoffStrategy: 'FIXED' | 'EXPONENTIAL';
+      };
+    }
+  ) =>
+    request<ServiceItem>(`/services/${id}`, {
+      method: 'PUT',
       body: JSON.stringify(payload),
     }),
 
@@ -125,6 +154,7 @@ export const api = {
  */
 export function subscribeToStatusEvents(
   onStatusChange: (event: StatusChangeEvent) => void,
+  onConnectionChange?: (connected: boolean) => void,
   onError?: (err: unknown) => void
 ): () => void {
   const controller = new AbortController();
@@ -137,7 +167,11 @@ export function subscribeToStatusEvents(
         headers: { Authorization: `Bearer ${token}` },
         signal: controller.signal,
       });
-      if (!response.body) return;
+      if (!response.body || !response.ok) {
+        onConnectionChange?.(false);
+        return;
+      }
+      onConnectionChange?.(true);
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -168,9 +202,11 @@ export function subscribeToStatusEvents(
           }
         }
       }
+      onConnectionChange?.(false);
     } catch (err) {
-      if (!controller.signal.aborted && onError) {
-        onError(err);
+      if (!controller.signal.aborted) {
+        onConnectionChange?.(false);
+        onError?.(err);
       }
     }
   })();
