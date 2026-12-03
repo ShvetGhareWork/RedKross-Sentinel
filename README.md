@@ -21,15 +21,16 @@
 2. [System Architecture](#-system-architecture)
 3. [Key Capabilities & Differentiators](#-key-capabilities--differentiators)
 4. [Technology Stack & Resource Budget](#-technology-stack--resource-budget)
-5. [Quickstart & Reproducibility Guide](#-quickstart--reproducibility-guide)
-6. [Default Credentials & RBAC](#-default-credentials--rbac)
-7. [REST API Reference & cURL Examples](#-rest-api-reference--curl-examples)
-8. [Controlled Self-Healing & Safety Mechanisms](#-controlled-self-healing--safety-mechanisms)
-9. [Pre-Flight DNS SSRF Defense](#-pre-flight-dns-ssrf-defense)
-10. [12 Mandatory Assessment Test Scenarios](#-12-mandatory-assessment-test-scenarios)
-11. [Automated Testing & Build Verification](#-automated-testing--build-verification)
-12. [Project Directory Layout](#-project-directory-layout)
-13. [Submission & Verification Checklist](#-submission--verification-checklist)
+5. [Client / Operational Dashboard Implementation](#-client--operational-dashboard-implementation)
+6. [Quickstart & Reproducibility Guide](#-quickstart--reproducibility-guide)
+7. [Default Credentials & RBAC](#-default-credentials--rbac)
+8. [REST API Reference & cURL Examples](#-rest-api-reference--curl-examples)
+9. [Controlled Self-Healing & Safety Mechanisms](#-controlled-self-healing--safety-mechanisms)
+10. [Pre-Flight DNS SSRF Defense](#-pre-flight-dns-ssrf-defense)
+11. [12 Mandatory Assessment Test Scenarios](#-12-mandatory-assessment-test-scenarios)
+12. [Automated Testing & Build Verification](#-automated-testing--build-verification)
+13. [Project Directory Layout](#-project-directory-layout)
+14. [Submission & Verification Checklist](#-submission--verification-checklist)
 
 ---
 
@@ -84,40 +85,61 @@ The entire platform is optimized to run reliably inside a **4 vCPU / 8 GB RAM** 
 
 ---
 
+## 🖥 Client / Operational Dashboard Implementation
+
+The `frontend/` client is a **React 18 + TypeScript + Vite 5 + TailwindCSS** operational console designed for high-clarity infrastructure monitoring and incident triaging.
+
+### Client Architecture & Key Modules
+
+| Module | Path | Implementation Details |
+| :--- | :--- | :--- |
+| **API & SSE Client** | [`frontend/src/api/client.ts`](frontend/src/api/client.ts) | Typed `fetch` wrapper injecting `Authorization: Bearer <JWT>`, handling `401` session expiration, and exposing `subscribeToStatusEvents()` via a `fetch` `ReadableStream` parser so SSE streams (`/api/v1/events`) authenticate with Bearer headers instead of exposing tokens in URL query strings. |
+| **Shell & Navigation** | [`frontend/src/App.tsx`](frontend/src/App.tsx) | Sidebar + Master-Detail workspace with live SSE connection indicator (`Live` / `Idle`), real-time status transition feed, instant search, status filter chips (`ALL`, `HEALTHY`, `DEGRADED`, `UNAVAILABLE`, `ESCALATED`, `MAINTENANCE`), and `tabular-nums` KPI counters. |
+| **Service Inspector** | [`frontend/src/components/ServiceInspector.tsx`](frontend/src/components/ServiceInspector.tsx) | Clickable drilldown panel for any registered service featuring:<br>• **30-Probe Availability Strip:** Color-coded uptime ticks with hover tooltips (timestamp, HTTP status, latency, error).<br>• **Latency AreaChart + SLA Line:** Recharts `AreaChart` with a dashed `ReferenceLine` at `expectedResponseTimeMs` + Min/Avg/P95/Max cards.<br>• **CPU & Memory LineChart:** Dual-line resource chart when target services expose CPU/RAM metrics.<br>• **Tabbed Views:** Probe Logs table, service-scoped Incidents & Recovery history (Ack/Resolve), and Policy & clickable upstream Dependencies. |
+| **Bulk Endpoint Import** | [`frontend/src/components/BulkImportModal.tsx`](frontend/src/components/BulkImportModal.tsx) | Paste multiple URLs (newline, comma, or space separated) with automatic service-name extraction from host/path/port, inline editable preview table, and one-click concurrent registration (`Promise.allSettled`). |
+| **Service Registration & Editing** | [`RegisterServiceModal.tsx`](frontend/src/components/RegisterServiceModal.tsx), [`EditServiceModal.tsx`](frontend/src/components/EditServiceModal.tsx) | Role-gated modals (`ADMIN` / `OPERATOR`) to configure intervals, SLA thresholds, upstream dependencies, and recovery policies (`RESTART_CONTAINER` or `HTTP_RETRY`). |
+| **RBAC & Feedback** | [`LoginScreen.tsx`](frontend/src/components/LoginScreen.tsx), [`ToastContainer.tsx`](frontend/src/components/ToastContainer.tsx) | Role-based UI gating (`ADMIN`, `OPERATOR`, `VIEWER`), two-step delete confirmation, and auto-dismissing toast notifications. |
+
+### Proxy & Serving Configuration
+* **Local Development (`frontend/vite.config.ts`):** Proxies `/api/*` requests and SSE streams to `http://localhost:8080`.
+* **Production Container (`frontend/nginx.conf` & `frontend/Dockerfile`):** Multi-stage Node 22 build $\rightarrow$ `nginx:1.27-alpine` serving static assets on port `80` (`5173:80` in Docker Compose) and reverse-proxying `/api/` to `http://sentinel-backend:8080/api/` with `proxy_buffering off` for real-time SSE delivery.
+
+---
+
 ## 🚀 Quickstart & Reproducibility Guide
 
 ### Prerequisites
 * **Docker Engine** (v24.0+) & **Docker Compose** (v2.20+)
-* **JDK 21** & **Maven 3.9+** (if building locally outside Docker)
+* **JDK 21**, **Maven 3.9+**, and **Node.js 22+** (for local execution outside Docker)
 * **cURL** or **Postman** for API verification
 
-### 1. Clone the Repository
+### Option A: Full Stack via Docker Compose
 ```bash
 git clone https://github.com/ShvetGhare/RedKross-Sentinel.git
 cd RedKross-Sentinel
-```
-
-### 2. Configure Environment Variables
-```bash
-cp .env.example .env
-```
-*(The default `.env` is pre-configured with secure fallback secrets for local evaluation).*
-
-### 3. Launch the Complete Platform via Docker Compose
-```bash
+cp .env.example .env   # Populate strong secrets (JWT_SECRET, DB_PASSWORD, REDIS_PASSWORD)
 docker compose up -d --build
-```
-
-### 4. Verify Container Health
-```bash
 docker compose ps
 ```
-All containers (`sentinel-backend`, `sentinel-postgres`, `sentinel-redis`, and `sentinel-socket-proxy`) should report `healthy` or `running`.
 
-### 5. Access Endpoints
-* **API Gateway & Swagger UI:** `http://localhost:8080`
-* **Health Check Probe:** `http://localhost:8080/actuator/health`
+### Option B: Local Native Execution (with Containerized Postgres & Redis)
+`application.yml` automatically imports `.env` via `spring.config.import: optional:file:.env[.properties]`:
+```powershell
+# 1. Start PostgreSQL 16 and Redis 7
+docker-compose up -d sentinel-db sentinel-redis
+
+# 2. Build and start Spring Boot backend (:8080)
+mvn -f backend/pom.xml package -DskipTests
+java -jar backend/target/sentinel-backend-1.0.0-SNAPSHOT.jar
+
+# 3. Install and start React Vite frontend (:5173)
+npm --prefix frontend install
+npm --prefix frontend run dev
+```
+
+### Access Endpoints
 * **Operational Dashboard:** `http://localhost:5173`
+* **Backend API & Actuator:** `http://localhost:8080/actuator/health`
 
 ---
 
@@ -306,29 +328,22 @@ The platform includes automated end-to-end and integration tests covering every 
 
 ## 🚦 Automated Testing & Build Verification
 
-### Run Unit & Integration Tests Locally
+### Run Backend Unit, Integration & Benchmark Tests
 ```bash
-mvn -f backend/pom.xml clean test
+mvn -f backend/pom.xml test
 ```
+* **48 tests run, 0 failures, 0 errors, 0 skipped** (`BUILD SUCCESS`), covering:
+  * `MandatoryScenariosTest` (11 test methods covering all 12 Section 11 scenarios)
+  * `PerformanceBenchmarkTest` (10, 50, and 100 concurrent service scaling benchmarks)
+  * `SelfHealingEngineTest`, `FlapCircuitBreakerTest`, `DockerRestartClientTest`
+  * `MonitoringSchedulerConcurrencyTest`, `StatusClassifierTest`, `AnomalyDetectorTest`
+  * `SsrfProtectionValidatorTest`, `JwtServiceTest`, `IncidentServiceTest`, `ServiceManagementServiceTest`
 
-### Test Suite Execution Output
-```text
-[INFO] -------------------------------------------------------
-[INFO]  T E S T S
-[INFO] -------------------------------------------------------
-[INFO] Running com.redkross.sentinel.security.JwtServiceTest
-[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.922 s
-[INFO] Running com.redkross.sentinel.security.SsrfProtectionValidatorTest
-[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.060 s
-[INFO] Running com.redkross.sentinel.service.ServiceManagementServiceTest
-[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.121 s
-[INFO] 
-[INFO] Results:
-[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0
-[INFO] ------------------------------------------------------------------------
-[INFO] BUILD SUCCESS
-[INFO] ------------------------------------------------------------------------
+### Build Frontend Production Bundle
+```bash
+npm --prefix frontend run build
 ```
+* TypeScript (`tsc -b`) and Vite production bundle verified with **0 errors**.
 
 ---
 
@@ -336,12 +351,18 @@ mvn -f backend/pom.xml clean test
 
 ```text
 c:\RedKross\
-├── docker-compose.yml                      # Production multi-container composition
-├── .env.example                            # Configuration environment template
-├── .env                                    # Active environment configuration
-├── README.md                               # This master documentation
-├── IMPLEMENTATION_PLAN.md                  # Comprehensive 5-day architectural roadmap
-├── DAY_1_SUMMARY.md                        # Day 1 milestone verification report
+├── docker-compose.yml                      # PostgreSQL, Redis, Socket Proxy, Backend, Frontend, Demo Cluster
+├── .env.example                            # Configuration environment template (never commit .env)
+├── README.md                               # Master project documentation
+├── IMPLEMENTATION_PLAN.md                  # 5-day Java 21 / Spring Boot architectural roadmap
+├── SECURITY_HARDENING_PLAN.md              # STRIDE threat model & security hardening blueprint
+├── FRONTEND_IMPROVEMENT_PLAN.md            # UI redesign & Service Inspector plan
+├── DAY_1_SUMMARY.md .. DAY_5_SUMMARY.md    # Daily milestone verification reports
+├── docs/
+│   ├── ARCHITECTURE.md                     # Diagrams, workflows, constraints & scalability
+│   ├── SECURITY.md                         # RBAC, SSRF defense, proxy isolation & audit logs
+│   ├── PERFORMANCE.md                      # 10, 50, 100 service benchmark results & analysis
+│   └── DEMO_SCRIPT.md                      # 10-15 minute demonstration walkthrough script
 │
 ├── backend/                                # Spring Boot 3.3.5 Backend Service
 │   ├── pom.xml                             # Maven build specification
@@ -350,49 +371,50 @@ c:\RedKross\
 │       ├── main/
 │       │   ├── java/com/redkross/sentinel/
 │       │   │   ├── SentinelApplication.java
-│       │   │   ├── config/                 # RedisConfig, SecurityConfig, ThreadPoolConfig
-│       │   │   ├── controller/             # AuthController, ServiceController, IncidentController
+│       │   │   ├── config/                 # RedisConfig, WebClientConfig
+│       │   │   ├── controller/             # Auth, Service, Incident, Recovery, Metric, Audit, SSE
 │       │   │   ├── dto/                    # Request/Response DTOs with Jakarta Validation
-│       │   │   ├── entity/                 # ServiceEntity, IncidentEntity, RecoveryLogEntity, AuditLogEntity
+│       │   │   ├── engine/                 # MonitoringScheduler, HealthProber, StatusClassifier, SelfHealingEngine, FlapCircuitBreaker, DockerRestartClient, AnomalyDetector
+│       │   │   ├── entity/                 # Service, RecoveryPolicy, HealthCheck, Incident, RecoveryLog, AuditLog, User
+│       │   │   ├── event/                  # StatusChangeEvent, ServiceUnavailableEvent
 │       │   │   ├── repository/             # Spring Data JPA interfaces
-│       │   │   ├── security/               # JwtService, JwtFilter, SsrfProtectionValidator
-│       │   │   └── service/                # ServiceManagementService, AuditService
+│       │   │   ├── security/               # SecurityConfig, JwtService, JwtAuthenticationFilter, SsrfProtectionValidator
+│       │   │   └── service/                # ServiceManagementService, IncidentService, AuditService, EventPublisherService
 │       │   └── resources/
-│       │       ├── application.yml         # Virtual threads, datasource, and Redis configs
-│       │       ├── application-test.yml     # In-memory H2 profile for testing
-│       │       └── db/migration/
-│       │           ├── V1__initial_schema.sql  # 7 core relational tables & indexes
-│       │           └── V2__seed_demo_users.sql # Seeded RBAC accounts (admin, operator, viewer)
+│       │       ├── application.yml         # Virtual threads, .env import, datasource & Redis configs
+│       │       └── db/migration/           # Flyway V1 (schema), V2 (seed users), V3 (BCrypt passwords)
 │       └── test/
-│           └── java/com/redkross/sentinel/
-│               ├── security/               # JwtServiceTest, SsrfProtectionValidatorTest
-│               └── service/                # ServiceManagementServiceTest
+│           └── java/com/redkross/sentinel/ # MandatoryScenariosTest, PerformanceBenchmarkTest & unit tests
 │
-├── frontend/                               # React 18 + Vite 5 Dashboard UI
-│   ├── Dockerfile
+├── frontend/                               # React 18 + TypeScript + Vite 5 Operational Dashboard
+│   ├── Dockerfile                          # Multi-stage Node 22 -> Nginx 1.27 Alpine
+│   ├── nginx.conf                          # Reverse proxy for /api/ & SSE streams
 │   ├── package.json
 │   └── src/
+│       ├── App.tsx                         # Sidebar layout, live SSE feed, search/filters, KPIs
+│       ├── types.ts                        # TypeScript domain contracts
+│       ├── api/client.ts                   # JWT fetch client & ReadableStream SSE subscriber
+│       └── components/                     # ServiceInspector, ServiceCard, BulkImportModal, EditServiceModal, RegisterServiceModal, LoginScreen, StatusBadge, ToastContainer
 │
-├── demo-services/                          # Local Test Cluster Stubs
+├── demo-services/                          # Local Test Cluster Stubs (Java 21 HttpServer)
 │   ├── demo-healthy/                       # Returns HTTP 200 + simulated CPU/RAM
-│   ├── demo-flaky/                         # Configurable jitter & 500 chaos injection
-│   └── demo-crash/                         # Exit(1) crash trigger & memory stress
+│   ├── demo-flaky/                         # Chaos toggles (/chaos/toggle, /chaos/fail-next, /chaos/jitter)
+│   └── demo-crash/                         # Crash & degradation (/chaos/crash, /chaos/degrade)
 │
 └── benchmark/
-    └── benchmark_runner.py                 # 10, 50, 100 service load benchmark harness
+    └── BenchmarkRunner.java                # Reproducible 10, 50, 100 service live benchmark CLI
 ```
 
 ---
 
 ## ✅ Submission & Verification Checklist
 
-- [x] **Source Code & Git History:** Clean, modular Java 21 / Spring Boot 3 codebase with descriptive commits.
+- [x] **Source Code & Git History:** Clean, modular Java 21 / Spring Boot 3 & React 18 codebase with descriptive commits.
 - [x] **Docker Compose Configuration:** Multi-container setup with health checks, persistent volumes, and network isolation.
-- [x] **Database Schema & Migrations:** Flyway versioned DDL (`V1`) and RBAC user seed data (`V2`).
-- [x] **Security & SSRF Mitigation:** Pre-flight DNS validation blocking metadata/loopbacks; RBAC matrix with JWT.
-- [x] **Automated Tests:** Comprehensive unit and integration test suite (12/12 passing).
-- [x] **Technical Documentation:** `README.md`, `IMPLEMENTATION_PLAN.md`, and `DAY_1_SUMMARY.md`.
-- [x] **Reproducibility:** Tested and verified on clean setup via `docker compose up -d`.
+- [x] **Database Schema & Migrations:** Flyway versioned DDL (`V1`) and RBAC user seed migrations (`V2`, `V3`).
+- [x] **Security & SSRF Mitigation:** Pre-flight DNS validation blocking metadata/loopbacks; RBAC matrix with JWT; `.env` untracked.
+- [x] **Automated Tests:** 48/48 backend unit, integration & benchmark tests passing; frontend TypeScript/Vite build passing.
+- [x] **Technical Documentation:** `README.md`, `docs/ARCHITECTURE.md`, `docs/SECURITY.md`, `docs/PERFORMANCE.md`, and `docs/DEMO_SCRIPT.md`.
 
 ---
 
