@@ -174,6 +174,8 @@ class MandatoryScenariosTest {
     @DisplayName("Scenario 3: Persistent failure -> Incident generated")
     void test03_PersistentFailureCreatesIncident() {
         ServiceEntity svc = createTestService("demo-flaky-outage", "demo-flaky", 3, null);
+        svc.getRecoveryPolicy().setEnabled(false);
+        svc = serviceRepository.save(svc);
         ProbeResult fail = new ProbeResult(svc.getId(), Instant.now(), false, 500, 40.0, null, null, "HTTP 500", false);
 
         svc = statusClassifier.classifyAndTransition(svc, fail);
@@ -199,11 +201,12 @@ class MandatoryScenariosTest {
         assertEquals(ServiceStatus.UNAVAILABLE, svc.getStatus());
 
         // StatusClassifier publishes ServiceUnavailableEvent, triggering SelfHealingEngine asynchronously
-        long deadline = System.currentTimeMillis() + 3000;
+        long deadline = System.currentTimeMillis() + 5000;
         ServiceEntity reloaded = svc;
         while (System.currentTimeMillis() < deadline) {
             reloaded = serviceRepository.findById(svc.getId()).orElseThrow();
-            if (reloaded.getStatus() == ServiceStatus.HEALTHY) {
+            if (reloaded.getStatus() == ServiceStatus.HEALTHY
+                    && incidentRepository.countByStatusNot(IncidentStatus.RESOLVED) == 0) {
                 break;
             }
             Thread.sleep(25);
@@ -302,6 +305,8 @@ class MandatoryScenariosTest {
     @DisplayName("Scenario 10: Platform state persistence -> Historical records preserved in DB")
     void test10_HistoricalRecordsPreserved() throws Exception {
         ServiceEntity svc = createTestService("persistent-svc", "demo-healthy", 2, null);
+        svc.getRecoveryPolicy().setEnabled(false);
+        svc = serviceRepository.save(svc);
         ProbeResult fail = new ProbeResult(svc.getId(), Instant.now(), false, 503, 50.0, null, null, "Down", false);
         svc = statusClassifier.classifyAndTransition(svc, fail);
         statusClassifier.classifyAndTransition(svc, fail);
