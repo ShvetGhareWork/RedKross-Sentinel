@@ -41,8 +41,11 @@ public class ServiceManagementService {
         // 1. SSRF Pre-flight Validation
         ssrfValidator.validateEndpoint(request.getHealthEndpoint());
 
-        // 2. Validate target container naming pattern if recovery enabled
-        if (request.getRecoveryPolicy() != null && request.getRecoveryPolicy().isEnabled()) {
+        // 2. Validate target container naming pattern if container restart recovery enabled
+        if (request.getRecoveryPolicy() != null
+                && request.getRecoveryPolicy().isEnabled()
+                && (request.getRecoveryPolicy().getActionType() == null
+                    || request.getRecoveryPolicy().getActionType() == ActionType.RESTART_CONTAINER)) {
             validateTargetContainer(request.getRecoveryPolicy().getTargetContainerName());
         }
 
@@ -140,7 +143,7 @@ public class ServiceManagementService {
 
         if (request.getRecoveryPolicy() != null) {
             RecoveryPolicyDto pDto = request.getRecoveryPolicy();
-            if (pDto.isEnabled()) {
+            if (pDto.isEnabled() && (pDto.getActionType() == null || pDto.getActionType() == ActionType.RESTART_CONTAINER)) {
                 validateTargetContainer(pDto.getTargetContainerName());
             }
             RecoveryPolicyEntity policy = service.getRecoveryPolicy();

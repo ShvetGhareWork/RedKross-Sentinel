@@ -137,9 +137,16 @@ export function ServiceInspector({
           <div className="flex flex-wrap items-center gap-2 mt-4 pt-3 border-t border-slate-800/80">
             <button
               onClick={() => onRecover(service.id)}
-              className="px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 text-xs font-medium inline-flex items-center gap-1.5"
+              disabled={!service.recoveryPolicy?.enabled}
+              title={
+                service.recoveryPolicy?.enabled
+                  ? 'Trigger Controlled Recovery'
+                  : 'Enable Self-Healing in Edit Config first'
+              }
+              className="px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 disabled:opacity-40 disabled:cursor-not-allowed text-sky-300 border border-sky-500/30 text-xs font-medium inline-flex items-center gap-1.5"
             >
-              <RotateCcw className="w-3.5 h-3.5" /> Trigger Recovery
+              <RotateCcw className="w-3.5 h-3.5" />
+              {service.recoveryPolicy?.enabled ? 'Trigger Recovery' : 'Recovery Disabled'}
             </button>
             <button
               onClick={() => onToggleMaintenance(service)}

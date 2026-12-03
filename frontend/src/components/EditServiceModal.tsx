@@ -20,6 +20,9 @@ export function EditServiceModal({ service, allServices, onClose, onUpdated }: P
   const [dependencies, setDependencies] = useState<string[]>(service.dependencies || []);
 
   const [recoveryEnabled, setRecoveryEnabled] = useState(service.recoveryPolicy?.enabled ?? true);
+  const [actionType, setActionType] = useState<'RESTART_CONTAINER' | 'HTTP_RETRY' | 'WEBHOOK'>(
+    service.recoveryPolicy?.actionType ?? 'RESTART_CONTAINER'
+  );
   const [targetContainer, setTargetContainer] = useState(
     service.recoveryPolicy?.targetContainerName || ''
   );
@@ -55,8 +58,8 @@ export function EditServiceModal({ service, allServices, onClose, onUpdated }: P
         dependencies,
         recoveryPolicy: {
           enabled: recoveryEnabled,
-          actionType: service.recoveryPolicy?.actionType || 'RESTART_CONTAINER',
-          targetContainerName: recoveryEnabled ? targetContainer : null,
+          actionType,
+          targetContainerName: recoveryEnabled && actionType === 'RESTART_CONTAINER' ? targetContainer : null,
           maxAttemptsPerWindow: maxAttempts,
           windowMinutes,
           cooldownSeconds: service.recoveryPolicy?.cooldownSeconds ?? 60,
@@ -194,16 +197,31 @@ export function EditServiceModal({ service, allServices, onClose, onUpdated }: P
             {recoveryEnabled && (
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2">
-                  <label className="block text-xs text-slate-400 mb-1">
-                    Target Container (<code>demo-*</code>)
-                  </label>
-                  <input
-                    type="text"
-                    value={targetContainer}
-                    onChange={(e) => setTargetContainer(e.target.value)}
-                    className="w-full px-3 py-2 bg-[#0B0F17] border border-slate-700 rounded-lg text-slate-100 font-mono text-xs"
-                  />
+                  <label className="block text-xs text-slate-400 mb-1">Recovery Action Type</label>
+                  <select
+                    value={actionType}
+                    onChange={(e) =>
+                      setActionType(e.target.value as 'RESTART_CONTAINER' | 'HTTP_RETRY' | 'WEBHOOK')
+                    }
+                    className="w-full px-3 py-2 bg-[#0B0F17] border border-slate-700 rounded-lg text-slate-100 text-xs"
+                  >
+                    <option value="RESTART_CONTAINER">RESTART_CONTAINER (Docker Proxy)</option>
+                    <option value="HTTP_RETRY">HTTP_RETRY (Verify &amp; Auto-Resolve)</option>
+                  </select>
                 </div>
+                {actionType === 'RESTART_CONTAINER' && (
+                  <div className="col-span-2">
+                    <label className="block text-xs text-slate-400 mb-1">
+                      Target Container (<code>demo-*</code>)
+                    </label>
+                    <input
+                      type="text"
+                      value={targetContainer}
+                      onChange={(e) => setTargetContainer(e.target.value)}
+                      className="w-full px-3 py-2 bg-[#0B0F17] border border-slate-700 rounded-lg text-slate-100 font-mono text-xs"
+                    />
+                  </div>
+                )}
                 <div>
                   <label className="block text-xs text-slate-400 mb-1">Max Attempts / {windowMinutes}m</label>
                   <input
